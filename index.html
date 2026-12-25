@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SlimNote - スマホ対応ダイエット記録</title>
+
+  <!-- スマホアプリ化（PWA / ホーム画面追加）設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SlimNote" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#10b981" />
+
+  <!-- アプリアイコン（単一ファイルで完結するSVGデータURI） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2310b981'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='96'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2310b981'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='96'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E" />
+
+  <!-- Web App Manifest（Android Chrome等のインストール対応） -->
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22SlimNote%20-%20%E3%83%80%E3%82%A4%E3%82%A8%E3%83%83%E3%83%88%E8%A8%98%E9%8C%B2%22%2C%22short_name%22%3A%22SlimNote%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23ffffff%22%2C%22theme_color%22%3A%22%2310b981%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%2520viewBox%3D'0%25200%2520180%2520180'%253E%253Crect%2520width%3D'180'%2520height%3D'180'%2520rx%3D'40'%2520fill%3D'%252310b981'%2F%253E%253Ctext%2520x%3D'50%2525'%2520y%3D'54%2525'%2520dominant-baseline%3D'middle'%2520text-anchor%3D'middle'%2520font-size%3D'96'%253E%25F0%259F%258C%25BF%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22180x180%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js (推移グラフ用) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* iPhone等のノッチ・ホームバー対応 */
+    .safe-top {
+      padding-top: max(1.5rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+    }
+    /* スクロールバーをすっきりさせる */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex justify-center">
+
+  <!-- アプリ全体コンテナ（スマホ幅を基準にPCでは中央寄せ） -->
+  <div class="w-full max-w-md bg-white min-h-screen shadow-xl flex flex-col relative pb-20">
+
+    <!-- ヘッダー -->
+    <header class="bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-5 safe-top pb-8 rounded-b-3xl shadow-md">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
+            <span>🌿</span> SlimNote
+          </h1>
+          <p class="text-emerald-100 text-xs mt-0.5">毎日の変化を、軽やかに記録。</p>
+        </div>
+        <button id="openGoalModalBtn" class="bg-white/20 hover:bg-white/30 active:scale-95 transition text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur-sm">
+          目標設定
+        </button>
+      </div>
+
+      <!-- サマリーカード -->
+      <div class="grid grid-cols-3 gap-2 text-center bg-white/15 backdrop-blur-md rounded-2xl p-3 border border-white/20">
+        <div>
+          <p class="text-[11px] text-emerald-50">現在体重</p>
+          <p class="text-xl font-bold mt-0.5"><span id="currentWeightDisplay">--</span><span class="text-xs font-normal ml-0.5">kg</span></p>
+        </div>
+        <div class="border-x border-white/20">
+          <p class="text-[11px] text-emerald-50">目標まで</p>
+          <p class="text-xl font-bold mt-0.5"><span id="diffWeightDisplay">--</span><span class="text-xs font-normal ml-0.5">kg</span></p>
+        </div>
+        <div>
+          <p class="text-[11px] text-emerald-50">目標体重</p>
+          <p class="text-xl font-bold mt-0.5"><span id="goalWeightDisplay">--</span><span class="text-xs font-normal ml-0.5">kg</span></p>
+        </div>
+      </div>
+
+      <!-- 進捗バー -->
+      <div class="mt-4">
+        <div class="flex justify-between text-[11px] text-emerald-50 mb-1">
+          <span>達成率</span>
+          <span id="progressPercent">0%</span>
+        </div>
+        <div class="w-full bg-white/25 rounded-full h-2 overflow-hidden">
+          <div id="progressBar" class="bg-white h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ（タブ切り替え） -->
+    <main class="flex-1 px-4 pt-5 space-y-5 overflow-y-auto">
+
+      <!-- タブ1：ホーム（グラフ＋今日の記録） -->
+      <section id="tab-home" class="space-y-5">
+        <!-- 推移グラフカード -->
+        <div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-700">体重の推移（直近7件）</h2>
+            <span class="text-[11px] text-emerald-600 font-medium bg-emerald-50 px-2 py-0.5 rounded-full">kg</span>
+          </div>
+          <div class="relative h-48 w-full">
+            <canvas id="weightChart"></canvas>
+          </div>
+        </div>
+
+        <!-- 体重・体脂肪クイック入力カード -->
+        <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 shadow-sm">
+          <h2 class="text-sm font-bold text-slate-700 mb-3">今日の記録を追加</h2>
+          <form id="recordForm" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="inputDate" class="block text-xs text-slate-500 mb-1">日付</label>
+                <input type="date" id="inputDate" required class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+              </div>
+              <div>
+                <label for="inputWeight" class="block text-xs text-slate-500 mb-1">体重 (kg) *</label>
+                <input type="number" id="inputWeight" step="0.1" min="20" max="250" placeholder="例: 62.5" required class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="inputFat" class="block text-xs text-slate-500 mb-1">体脂肪率 (%) 任意</label>
+                <input type="number" id="inputFat" step="0.1" min="1" max="70" placeholder="例: 22.0" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+              </div>
+              <div>
+                <label for="inputCalories" class="block text-xs text-slate-500 mb-1">摂取kcal 任意</label>
+                <input type="number" id="inputCalories" step="10" min="0" max="10000" placeholder="例: 1800" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+              </div>
+            </div>
+            <div>
+              <label for="inputMemo" class="block text-xs text-slate-500 mb-1">食事・運動メモ 任意</label>
+              <input type="text" id="inputMemo" placeholder="例: 朝ウォーキング30分、夜はサラダチキン" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+            </div>
+            <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-bold py-3 rounded-xl shadow-sm transition">
+              記録を保存する
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- タブ2：履歴一覧 -->
+      <section id="tab-history" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-700">記録の履歴</h2>
+          <button id="clearAllBtn" class="text-xs text-rose-500 hover:underline">すべて消去</button>
+        </div>
+        <div id="historyList" class="space-y-2.5 pb-4">
+          <!-- JSで動的に生成 -->
+        </div>
+      </section>
+
+      <!-- タブ3：ヒント・目標確認 -->
+      <section id="tab-tips" class="hidden space-y-4 pb-4">
+        <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
+          <h2 class="text-sm font-bold text-emerald-800 mb-2">目標ペースの目安</h2>
+          <p class="text-xs text-emerald-700 leading-relaxed" id="goalAdviceText">
+            目標体重を設定すると、無理のないペースのアドバイスが表示されます。
+          </p>
+        </div>
+
+        <div class="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-700">続けやすくする3つのコツ</h3>
+          <div class="flex items-start gap-3">
+            <span class="bg-sky-100 text-sky-600 text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5">1</span>
+            <p class="text-xs text-slate-600 leading-relaxed"><strong>同じ時間に測る</strong>：毎朝起きてトイレの後など条件を揃えると、日々の正確な傾向が見えます。</p>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="bg-amber-100 text-amber-600 text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5">2</span>
+            <p class="text-xs text-slate-600 leading-relaxed"><strong>1日の増減で一喜一憂しない</strong>：水分量や塩分で±1kgは普通に変動します。1週間平均で判断しましょう。</p>
+          </div>
+          <div class="flex items-start gap-3">
+            <span class="bg-rose-100 text-rose-600 text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5">3</span>
+            <p class="text-xs text-slate-600 leading-relaxed"><strong>メモを活用する</strong>：「外食した」「よく歩いた」など一言残すだけで、自分の増減パターンがわかります。</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 下部ナビゲーションバー（スマホ操作しやすい固定配置） -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-6 pt-2.5 safe-bottom flex justify-around items-center z-20">
+      <button data-tab="home" class="nav-btn flex flex-col items-center gap-0.5 text-emerald-600 transition p-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[10px] font-bold">記録</span>
+      </button>
+      <button data-tab="history" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-600 transition p-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+        <span class="text-[10px] font-medium">履歴</span>
+      </button>
+      <button data-tab="tips" class="nav-btn flex flex-col items-center gap-0.5 text-slate-400 hover:text-slate-600 transition p-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="text-[10px] font-medium">ヒント</span>
+      </button>
+    </nav>
+
+    <!-- 目標設定モーダル -->
+    <div id="goalModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl w-full max-w-xs p-5 shadow-2xl space-y-4">
+        <h3 class="text-base font-bold text-slate-800">目標の設定</h3>
+        <div class="space-y-3">
+          <div>
+            <label for="modalStartWeight" class="block text-xs text-slate-500 mb-1">開始時の体重 (kg)</label>
+            <input type="number" id="modalStartWeight" step="0.1" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+          </div>
+          <div>
+            <label for="modalGoalWeight" class="block text-xs text-slate-500 mb-1">目標体重 (kg)</label>
+            <input type="number" id="modalGoalWeight" step="0.1" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button id="closeGoalModalBtn" class="flex-1 bg-slate-100 text-slate-600 font-medium py-2.5 rounded-xl text-sm hover:bg-slate-200 transition">キャンセル</button>
+          <button id="saveGoalBtn" class="flex-1 bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm hover:bg-emerald-600 transition">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- カスタム通知トースト（alertの代わり） -->
+    <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg z-50 transition-opacity duration-300">
+      保存しました
+    </div>
+
+  </div>
+
+  <script>
+    // ローカルストレージのキー定義
+    const STORAGE_KEY_RECORDS = 'slimnote_records_v1';
+    const STORAGE_KEY_GOALS = 'slimnote_goals_v1';
+
+    // 初期サンプルデータ（初めて開いたときにグラフが見やすいように用意）
+    const defaultRecords = [
+      { id: 1, date: getDaysAgo(6), weight: 65.2, fat: 24.5, calories: 2050, memo: 'ダイエット開始！まずは毎日測る。' },
+      { id: 2, date: getDaysAgo(5), weight: 64.9, fat: 24.3, calories: 1850, memo: '夜のお菓子を我慢した' },
+      { id: 3, date: getDaysAgo(4), weight: 65.0, fat: 24.4, calories: 1920, memo: 'ランチで外食。少し塩分多め' },
+      { id: 4, date: getDaysAgo(3), weight: 64.5, fat: 24.1, calories: 1750, memo: 'ウォーキング30分' },
+      { id: 5, date: getDaysAgo(2), weight: 64.3, fat: 23.9, calories: 1800, memo: '野菜を多めに食べた' },
+      { id: 6, date: getDaysAgo(1), weight: 64.0, fat: 23.8, calories: 1780, memo: '体調良し！' },
+    ];
+    const defaultGoals = { startWeight: 65.2, goalWeight: 60.0 };
+
+    let records = [];
+    let goals = { ...defaultGoals };
+    let chartInstance = null;
+
+    // n日前の日付文字列(YYYY-MM-DD)を返す
+    function getDaysAgo(n) {
+      const d = new Date();
+      d.setDate(d.getDate() - n);
+      return d.toISOString().split('T')[0];
+    }
+
+    // トースト通知を表示
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    // データの読み込み
+    function loadData() {
+      try {
+        const savedRecords = localStorage.getItem(STORAGE_KEY_RECORDS);
+        records = savedRecords ? JSON.parse(savedRecords) : [...defaultRecords];
+        const savedGoals = localStorage.getItem(STORAGE_KEY_GOALS);
+        goals = savedGoals ? JSON.parse(savedGoals) : { ...defaultGoals };
+      } catch (e) {
+        records = [...defaultRecords];
+        goals = { ...defaultGoals };
+      }
+      // 日付昇順で並べ替え
+      records.sort((a, b) => new Date(a.date) - new Date(b.date));
+    }
+
+    // データの保存
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
+      localStorage.setItem(STORAGE_KEY_GOALS, JSON.stringify(goals));
+    }
+
+    // 画面全体を更新
+    function renderAll() {
+      updateSummary();
+      renderChart();
+      renderHistory();
+      updateAdvice();
+    }
+
+    // ヘッダーのサマリー更新
+    function updateSummary() {
+      const currentEl = document.getElementById('currentWeightDisplay');
+      const diffEl = document.getElementById('diffWeightDisplay');
+      const goalEl = document.getElementById('goalWeightDisplay');
+      const progressBar = document.getElementById('progressBar');
+      const progressPercent = document.getElementById('progressPercent');
+
+      goalEl.textContent = goals.goalWeight.toFixed(1);
+
+      if (records.length === 0) {
+        currentEl.textContent = '--';
+        diffEl.textContent = '--';
+        progressBar.style.width = '0%';
+        progressPercent.textContent = '0%';
+        return;
+      }
+
+      const latest = records[records.length - 1].weight;
+      currentEl.textContent = latest.toFixed(1);
+
+      const diff = latest - goals.goalWeight;
+      diffEl.textContent = (diff > 0 ? '-' : '+') + Math.abs(diff).toFixed(1);
+
+      // 進捗率計算
+      const totalToLose = goals.startWeight - goals.goalWeight;
+      let percent = 0;
+      if (totalToLose > 0) {
+        const lost = goals.startWeight - latest;
+        percent = Math.round((lost / totalToLose) * 100);
+      } else if (latest <= goals.goalWeight) {
+        percent = 100;
+      }
+      percent = Math.max(0, Math.min(100, percent));
+      progressBar.style.width = `${percent}%`;
+      progressPercent.textContent = `${percent}%`;
+    }
+
+    // グラフ描画
+    function renderChart() {
+      const ctx = document.getElementById('weightChart').getContext('2d');
+      const recent = records.slice(-7);
+      const labels = recent.map(r => {
+        const [, m, d] = r.date.split('-');
+        return `${Number(m)}/${Number(d)}`;
+      });
+      const data = recent.map(r => r.weight);
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: '体重 (kg)',
+            data,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            borderWidth: 2.5,
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: '#10b981',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1e293b',
+              padding: 10,
+              cornerRadius: 8,
+              displayColors: false,
+              callbacks: {
+                label: (ctx) => `${ctx.parsed.y} kg`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 11 }, color: '#64748b' }
+            },
+            y: {
+              grid: { color: '#f1f5f9' },
+              ticks: { font: { size: 11 }, color: '#64748b' },
+              suggestedMin: data.length ? Math.floor(Math.min(...data) - 1) : 50,
+              suggestedMax: data.length ? Math.ceil(Math.max(...data) + 1) : 70
+            }
+          }
+        }
+      });
+    }
+
+    // 履歴一覧の描画
+    function renderHistory() {
+      const container = document.getElementById('historyList');
+      container.innerHTML = '';
+
+      if (records.length === 0) {
+        container.innerHTML = `<div class="text-center text-slate-400 text-xs py-10">まだ記録がありません。「記録」タブから追加しましょう。</div>`;
+        return;
+      }
+
+      // 新しい順に表示
+      const reversed = [...records].reverse();
+      reversed.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-slate-100 rounded-2xl p-3.5 shadow-sm flex justify-between items-start gap-3';
+        card.innerHTML = `
+          <div class="space-y-1 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium text-slate-400">${item.date}</span>
+              ${item.calories ? `<span class="text-[10px] bg-amber-50 text-amber-600 font-medium px-1.5 py-0.5 rounded">${item.calories} kcal</span>` : ''}
+            </div>
+            <div class="flex items-baseline gap-3">
+              <span class="text-lg font-bold text-slate-800">${item.weight.toFixed(1)} <span class="text-xs font-normal text-slate-500">kg</span></span>
+              ${item.fat ? `<span class="text-xs text-slate-500">体脂肪 ${item.fat.toFixed(1)}%</span>` : ''}
+            </div>
+            ${item.memo ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 mt-1">${escapeHtml(item.memo)}</p>` : ''}
+          </div>
+          <button data-id="${item.id}" class="delete-btn text-slate-300 hover:text-rose-500 p-1 transition" title="削除">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        `;
+        container.appendChild(card);
+      });
+
+      // 削除ボタンイベント
+      container.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = Number(e.currentTarget.dataset.id);
+          records = records.filter(r => r.id !== id);
+          saveData();
+          renderAll();
+          showToast('記録を削除しました');
+        });
+      });
+    }
+
+    // アドバイス更新
+    function updateAdvice() {
+      const adviceEl = document.getElementById('goalAdviceText');
+      if (records.length === 0) {
+        adviceEl.textContent = 'まずは現在の体重を1件記録してみましょう。';
+        return;
+      }
+      const latest = records[records.length - 1].weight;
+      const diff = latest - goals.goalWeight;
+      if (diff <= 0) {
+        adviceEl.textContent = `おめでとうございます！目標体重（${goals.goalWeight.toFixed(1)}kg）を達成しています。キープを意識しましょう。`;
+      } else {
+        const months = (diff / 1.5).toFixed(1);
+        adviceEl.textContent = `目標の ${goals.goalWeight.toFixed(1)}kg まであと ${diff.toFixed(1)}kg です。月に1.5kgペースなら約 ${months} ヶ月で無理なく目指せます。`;
+      }
+    }
+
+    // HTMLエスケープ
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // タブ切り替え
+    function setupTabs() {
+      const navBtns = document.querySelectorAll('.nav-btn');
+      const tabs = {
+        home: document.getElementById('tab-home'),
+        history: document.getElementById('tab-history'),
+        tips: document.getElementById('tab-tips')
+      };
+
+      navBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          Object.keys(tabs).forEach(key => {
+            tabs[key].classList.toggle('hidden', key !== target);
+          });
+          navBtns.forEach(b => {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('text-emerald-600', active);
+            b.classList.toggle('text-slate-400', !active);
+          });
+          if (target === 'home' && chartInstance) {
+            chartInstance.resize();
+          }
+        });
+      });
+    }
+
+    // 初期化
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('inputDate').value = getDaysAgo(0);
+      loadData();
+      setupTabs();
+      renderAll();
+
+      // 記録フォーム送信
+      document.getElementById('recordForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('inputDate').value;
+        const weight = parseFloat(document.getElementById('inputWeight').value);
+        const fatVal = document.getElementById('inputFat').value;
+        const calVal = document.getElementById('inputCalories').value;
+        const memo = document.getElementById('inputMemo').value.trim();
+
+        if (!date || isNaN(weight)) return;
+
+        // 同じ日付があれば上書き、なければ新規追加
+        const existingIndex = records.findIndex(r => r.date === date);
+        const newRecord = {
+          id: Date.now(),
+          date,
+          weight,
+          fat: fatVal ? parseFloat(fatVal) : null,
+          calories: calVal ? parseInt(calVal, 10) : null,
+          memo
+        };
+
+        if (existingIndex >= 0) {
+          records[existingIndex] = newRecord;
+        } else {
+          records.push(newRecord);
+        }
+        records.sort((a, b) => new Date(a.date) - new Date(b.date));
+        saveData();
+        renderAll();
+
+        document.getElementById('inputWeight').value = '';
+        document.getElementById('inputFat').value = '';
+        document.getElementById('inputCalories').value = '';
+        document.getElementById('inputMemo').value = '';
+        showToast('今日の記録を保存しました');
+      });
+
+      // 全消去ボタン
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        records = [];
+        saveData();
+        renderAll();
+        showToast('履歴をすべて消去しました');
+      });
+
+      // 目標設定モーダル
+      const modal = document.getElementById('goalModal');
+      document.getElementById('openGoalModalBtn').addEventListener('click', () => {
+        document.getElementById('modalStartWeight').value = goals.startWeight;
+        document.getElementById('modalGoalWeight').value = goals.goalWeight;
+        modal.classList.remove('hidden');
+      });
+      document.getElementById('closeGoalModalBtn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+      });
+      document.getElementById('saveGoalBtn').addEventListener('click', () => {
+        const startW = parseFloat(document.getElementById('modalStartWeight').value);
+        const goalW = parseFloat(document.getElementById('modalGoalWeight').value);
+        if (!isNaN(startW) && !isNaN(goalW)) {
+          goals.startWeight = startW;
+          goals.goalWeight = goalW;
+          saveData();
+          renderAll();
+          modal.classList.add('hidden');
+          showToast('目標を更新しました');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
